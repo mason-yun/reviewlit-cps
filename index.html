@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>리뷰잇 CPS 정산 시뮬레이터</title>
+<style>
+  :root{
+    --bg:#faf9f6; --card:#ffffff; --line:#e7e5de; --line2:#d3d1c7;
+    --tx:#2c2c2a; --tx2:#5f5e5a; --tx3:#888780;
+    --purple:#534ab7; --purple-l:#eeedfe; --purple-m:#afa9ec;
+    --green:#1d9e75; --green-l:#e1f5ee;
+    --blue:#378add; --blue-l:#e6f1fb;
+    --orange:#d85a30; --orange-l:#faece7;
+    --red:#c0392b;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Apple SD Gothic Neo",sans-serif;
+    background:var(--bg);color:var(--tx);line-height:1.5;padding:24px;}
+  .wrap{max-width:960px;margin:0 auto;}
+  h1{font-size:22px;font-weight:700;margin-bottom:4px;}
+  .sub{color:var(--tx2);font-size:13px;margin-bottom:20px;}
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:20px;}
+  @media(max-width:780px){.grid{grid-template-columns:1fr;}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;}
+  .card h2{font-size:13px;font-weight:700;color:var(--tx2);text-transform:uppercase;letter-spacing:.04em;margin-bottom:16px;}
+  .ctrl{margin-bottom:18px;}
+  .ctrl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;}
+  .ctrl label{font-size:13px;font-weight:600;}
+  .ctrl .val{font-size:15px;font-weight:700;color:var(--purple);}
+  .ctrl .base{font-size:11px;color:var(--tx3);}
+  input[type=range]{width:100%;height:5px;border-radius:3px;background:var(--line2);
+    -webkit-appearance:none;appearance:none;outline:none;cursor:pointer;}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+    background:var(--purple);border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.25);cursor:pointer;}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--purple);
+    border:2px solid #fff;cursor:pointer;}
+  input[type=number]{width:120px;padding:7px 10px;border:1px solid var(--line2);border-radius:8px;
+    font-size:15px;font-weight:700;text-align:right;color:var(--tx);}
+  .toggle{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;margin-top:4px;}
+  .toggle button{border:none;background:transparent;padding:5px 11px;font-size:12px;font-weight:600;
+    color:var(--tx2);cursor:pointer;}
+  .toggle button.on{background:var(--purple);color:#fff;}
+  /* KPI */
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;}
+  @media(max-width:560px){.kpis{grid-template-columns:repeat(2,1fr);}}
+  .kpi{border-radius:11px;padding:12px;border:1px solid var(--line);}
+  .kpi .k{font-size:11px;font-weight:600;color:var(--tx2);margin-bottom:4px;}
+  .kpi .v{font-size:19px;font-weight:800;letter-spacing:-.01em;}
+  .kpi .s{font-size:11px;color:var(--tx3);margin-top:2px;}
+  .kpi.buzz{background:var(--purple-l);} .kpi.buzz .v{color:var(--purple);}
+  .kpi.media{background:var(--blue-l);} .kpi.media .v{color:var(--blue);}
+  .kpi.user{background:var(--green-l);} .kpi.user .v{color:var(--green);}
+  .kpi.pr{background:#f1efe8;} .kpi.pr .v{color:var(--tx);}
+  /* table */
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);}
+  th{font-size:11px;color:var(--tx3);font-weight:600;text-transform:uppercase;}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px;vertical-align:middle;}
+  /* bar */
+  .barwrap{margin:18px 0 6px;}
+  .bar{display:flex;height:42px;border-radius:8px;overflow:hidden;font-size:12px;font-weight:700;color:#fff;}
+  .bar span{display:flex;align-items:center;justify-content:center;min-width:0;white-space:nowrap;}
+  .barlabels{display:flex;font-size:11px;color:var(--tx2);margin-top:6px;}
+  .warn{background:#fdecea;border:1px solid #f5c4b3;color:var(--red);border-radius:9px;
+    padding:10px 12px;font-size:12.5px;font-weight:600;margin-top:14px;display:none;}
+  .warn.show{display:block;}
+  .ck{font-size:12px;color:var(--tx2);margin-top:14px;padding-top:12px;border-top:1px dashed var(--line2);}
+  .ck b{color:var(--tx);}
+  .reset{margin-top:8px;background:transparent;border:1px solid var(--line2);border-radius:8px;
+    padding:7px 12px;font-size:12px;font-weight:600;color:var(--tx2);cursor:pointer;width:100%;}
+  .formula{font-size:12px;color:var(--tx2);background:#f1efe8;border-radius:8px;padding:9px 11px;margin-top:14px;}
+  .formula code{font-weight:700;color:var(--tx);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>리뷰잇 CPS 정산 시뮬레이터</h1>
+  <p class="sub">슬라이더로 변수를 조정하면 광고주 → 유저까지 정산 구조와 point rate가 실시간으로 계산됩니다. (1건 기준)</p>
+
+  <div class="grid">
+    <!-- CONTROLS -->
+    <div class="card">
+      <h2>변수 조정</h2>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label>광고 단가 (총매출)</label></div>
+        <input type="number" id="adPrice" value="10000" step="100" min="0">
+        <span style="font-size:13px;color:var(--tx3)"> 원</span>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label>공급사 / 아바티</label><span class="val" id="avatiVal">15%</span></div>
+        <input type="range" id="avati" min="0" max="50" value="15" step="1">
+        <span class="base">단가 대비</span>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label>매체비 RS</label><span class="val" id="rsVal">80%</span></div>
+        <input type="range" id="rs" min="40" max="100" value="80" step="1">
+        <div class="base">기준:
+          <span class="toggle" id="rsBase">
+            <button data-v="buzz" class="on">버즈빌 매출</button>
+            <button data-v="ad">단가</button>
+          </span>
+        </div>
+      </div>
+
+      <div class="ctrl">
+        <div class="ctrl-top"><label>유저 페이백</label><span class="val" id="payVal">60%</span></div>
+        <input type="range" id="pay" min="0" max="100" value="60" step="1">
+        <div class="base">기준:
+          <span class="toggle" id="payBase">
+            <button data-v="ad" class="on">단가</button>
+            <button data-v="buzz">버즈빌 매출</button>
+          </span>
+        </div>
+      </div>
+
+      <button class="reset" id="reset">기본값으로 초기화</button>
+
+      <div class="formula">
+        <code>point rate = 유저 리워드 ÷ 매체비</code><br>
+        매체비 = 버즈빌 매출 − 버즈빌 이익<br>
+        유저 리워드 = 매체비 × point rate
+      </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="card">
+      <h2>정산 결과</h2>
+      <div class="kpis">
+        <div class="kpi buzz"><div class="k">버즈빌 이익</div><div class="v" id="kBuzz">–</div><div class="s" id="kBuzzM"></div></div>
+        <div class="kpi media"><div class="k">매체 이익</div><div class="v" id="kMedia">–</div><div class="s" id="kMediaM"></div></div>
+        <div class="kpi user"><div class="k">유저 리워드</div><div class="v" id="kUser">–</div><div class="s" id="kUserM"></div></div>
+        <div class="kpi pr"><div class="k">point rate</div><div class="v" id="kPR">–</div><div class="s">리워드÷매체비</div></div>
+      </div>
+
+      <table>
+        <thead><tr><th>단계</th><th style="text-align:right">금액</th><th style="text-align:right">단가 대비</th></tr></thead>
+        <tbody>
+          <tr><td><span class="dot" style="background:var(--purple)"></span>광고 단가 (총매출)</td><td class="num" id="tAd"></td><td class="num">100%</td></tr>
+          <tr><td><span class="dot" style="background:var(--tx3)"></span>공급사 / 아바티</td><td class="num" id="tAvati"></td><td class="num" id="pAvati"></td></tr>
+          <tr><td><span class="dot" style="background:var(--purple-m)"></span>버즈빌 매출</td><td class="num" id="tBuzzRev"></td><td class="num" id="pBuzzRev"></td></tr>
+          <tr><td><span class="dot" style="background:var(--purple)"></span>└ 버즈빌 이익</td><td class="num" id="tBuzz"></td><td class="num" id="pBuzz"></td></tr>
+          <tr><td><span class="dot" style="background:var(--blue)"></span>└ 매체비</td><td class="num" id="tMediaCost"></td><td class="num" id="pMediaCost"></td></tr>
+          <tr><td><span class="dot" style="background:var(--blue-l)"></span>&nbsp;&nbsp;└ 매체 이익</td><td class="num" id="tMedia"></td><td class="num" id="pMedia"></td></tr>
+          <tr><td><span class="dot" style="background:var(--green)"></span>&nbsp;&nbsp;└ 유저 리워드</td><td class="num" id="tUser"></td><td class="num" id="pUser"></td></tr>
+        </tbody>
+      </table>
+
+      <div class="barwrap">
+        <div class="bar" id="bar"></div>
+        <div class="barlabels"><span>최종 분배 (단가=100%)</span></div>
+      </div>
+
+      <div class="warn" id="warn"></div>
+      <div class="ck" id="check"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
+const pct=(n,base)=>base? (n/base*100).toFixed(1)+'%':'–';
+let rsBase='buzz', payBase='ad';
+
+function calc(){
+  const ad=+$('adPrice').value||0;
+  const avatiPct=+$('avati').value, rsPct=+$('rs').value, payPct=+$('pay').value;
+  $('avatiVal').textContent=avatiPct+'%';
+  $('rsVal').textContent=rsPct+'%';
+  $('payVal').textContent=payPct+'%';
+
+  const avati=ad*avatiPct/100;
+  const buzzRev=ad-avati;
+  const mediaCost=(rsBase==='buzz'?buzzRev:ad)*rsPct/100;
+  const buzzProfit=buzzRev-mediaCost;
+  const userReward=(payBase==='ad'?ad:buzzRev)*payPct/100;
+  const mediaProfit=mediaCost-userReward;
+  const pr=mediaCost>0?userReward/mediaCost:0;
+
+  // KPI
+  $('kBuzz').textContent=won(buzzProfit);
+  $('kBuzzM').textContent='매출대비 '+pct(buzzProfit,buzzRev);
+  $('kMedia').textContent=won(mediaProfit);
+  $('kMediaM').textContent='매체비대비 '+pct(mediaProfit,mediaCost);
+  $('kUser').textContent=won(userReward);
+  $('kUserM').textContent='단가대비 '+pct(userReward,ad);
+  $('kPR').textContent=pr.toFixed(2);
+
+  // table
+  $('tAd').textContent=won(ad);
+  $('tAvati').textContent=won(avati); $('pAvati').textContent=pct(avati,ad);
+  $('tBuzzRev').textContent=won(buzzRev); $('pBuzzRev').textContent=pct(buzzRev,ad);
+  $('tBuzz').textContent=won(buzzProfit); $('pBuzz').textContent=pct(buzzProfit,ad);
+  $('tMediaCost').textContent=won(mediaCost); $('pMediaCost').textContent=pct(mediaCost,ad);
+  $('tMedia').textContent=won(mediaProfit); $('pMedia').textContent=pct(mediaProfit,ad);
+  $('tUser').textContent=won(userReward); $('pUser').textContent=pct(userReward,ad);
+
+  // bar (final distribution of ad price)
+  const segs=[
+    {l:'아바티',v:avati,c:'var(--tx3)'},
+    {l:'버즈빌',v:buzzProfit,c:'var(--purple)'},
+    {l:'매체',v:mediaProfit,c:'var(--blue)'},
+    {l:'유저',v:userReward,c:'var(--green)'}
+  ];
+  $('bar').innerHTML=segs.map(s=>{
+    const w=ad>0?Math.max(0,s.v/ad*100):0;
+    const show=w>=9;
+    return `<span style="background:${s.c};width:${w}%">${show?s.l+' '+w.toFixed(0)+'%':''}</span>`;
+  }).join('');
+
+  // warnings
+  let w=[];
+  if(userReward>mediaCost) w.push('⚠ 유저 리워드가 매체비보다 큽니다 → 매체가 적자 (조건: 페이백 < 매체비)');
+  if(mediaCost>buzzRev) w.push('⚠ 매체비가 버즈빌 매출을 초과합니다 → 버즈빌 적자');
+  if(pr>1) w.push('⚠ point rate가 1을 초과합니다 (매체비보다 리워드가 큼)');
+  $('warn').innerHTML=w.join('<br>');
+  $('warn').classList.toggle('show',w.length>0);
+
+  // checksum
+  const sum=avati+buzzProfit+mediaProfit+userReward;
+  $('check').innerHTML=`검산: 아바티 ${won(avati)} + 버즈빌 ${won(buzzProfit)} + 매체 ${won(mediaProfit)} + 유저 ${won(userReward)} = <b>${won(sum)}</b> ${Math.abs(sum-ad)<1?'✓':'✗'}`;
+}
+
+['adPrice','avati','rs','pay'].forEach(id=>$(id).addEventListener('input',calc));
+$('rsBase').addEventListener('click',e=>{if(e.target.dataset.v){rsBase=e.target.dataset.v;
+  [...$('rsBase').children].forEach(b=>b.classList.toggle('on',b.dataset.v===rsBase));calc();}});
+$('payBase').addEventListener('click',e=>{if(e.target.dataset.v){payBase=e.target.dataset.v;
+  [...$('payBase').children].forEach(b=>b.classList.toggle('on',b.dataset.v===payBase));calc();}});
+$('reset').addEventListener('click',()=>{
+  $('adPrice').value=10000;$('avati').value=15;$('rs').value=80;$('pay').value=60;
+  rsBase='buzz';payBase='ad';
+  [...$('rsBase').children].forEach(b=>b.classList.toggle('on',b.dataset.v==='buzz'));
+  [...$('payBase').children].forEach(b=>b.classList.toggle('on',b.dataset.v==='ad'));
+  calc();
+});
+calc();
+</script>
+</body>
+</html>
